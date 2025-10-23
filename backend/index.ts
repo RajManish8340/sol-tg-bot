@@ -1,23 +1,43 @@
 
 import { Telegraf } from "telegraf";
-import { message } from "telegraf/filters";
+import { PrismaClient } from "./generated/prisma"
+import { Keypair } from "@solana/web3.js";
 
+const prismaClient = new PrismaClient();
 
 const bot = new Telegraf(process.env.BOT_TOKEN!)
 
-bot.start((ctx) => {
-  ctx.reply(` my name is raj manish sahu and fuck you becuase you are a bitch
-${ctx.message.chat.id}`)
 
-})
+bot.start(async (ctx) => {
+  const existingUser = await prismaClient.user.findFirst({
+    where: {
+      tgUserId: ctx.chat.id.toString(),
+    },
+  })
 
-console.log(process.env.BOT_TOKEN)
+  if (existingUser) {
+    ctx.reply(`hello welcome to sol-bot here is your existing public key
+    ${existingUser.publicKey}
+   `)
 
-bot.launch()
+  } else {
+    const keyPair = Keypair.generate()
+    await prismaClient.user.create({
+      data: {
+        tgUserId: ctx.chat.id.toString(),
+        privateKey: Buffer.from(keyPair.secretKey).toString("base64"),
+        publicKey: keyPair.publicKey.toBase58(),
+      }
+    })
 
-function homepage() {
-  const myname = "raj manish sahu "
-  console.log(myname)
+    const publicKey = keyPair.publicKey.toString()
+    ctx.reply(`hello welcome to sol-bot here is your new public key
+    ${publicKey}`)
+  }
 
 }
+
+)
+
+bot.launch()
 
